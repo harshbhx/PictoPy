@@ -17,6 +17,7 @@ from app.database.folders import (
     db_get_direct_child_folders,
     db_get_folder_ids_by_path_prefix,
     db_set_tagging_completed,
+    db_has_ai_tagging_folders,
     db_update_folder_indexing_status,
     db_update_parent_ids_for_subtree,
 )
@@ -178,7 +179,10 @@ def post_AI_tagging_enabled_sequence():
     """
     try:
         db_set_tagging_completed(False)
-        ensure_ai_tagging_models()
+        # This also runs after every folder import, so only fetch the models
+        # once a folder actually asks for AI tagging.
+        if db_has_ai_tagging_folders():
+            ensure_ai_tagging_models()
         image_util_process_untagged_images()
         cluster_util_face_clusters_sync()
         image_util_process_unembedded_images()

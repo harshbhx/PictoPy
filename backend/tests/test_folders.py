@@ -14,6 +14,7 @@ from concurrent.futures import Future, ProcessPoolExecutor
 
 from app.routes.folders import router as folders_router
 from app.routes.folders import _curate_memories
+from app.routes.folders import post_AI_tagging_enabled_sequence
 
 from app.database.folders import (
     db_create_folders_table,
@@ -1642,3 +1643,36 @@ class TestFoldersIntegration:
 
         mock_enable_batch.assert_called_once_with(folder_ids)
         mock_delete_batch.assert_called_once_with(folder_ids, keep_subfolders=False)
+
+
+class TestAITaggingModelDownload:
+    """The tagging sweep also runs after a plain folder import, so it must not
+    download models unless some folder has AI tagging enabled."""
+
+    @pytest.mark.parametrize(
+        ("ai_tagging", "expected_downloads"), [(False, 0), (True, 1)]
+    )
+    def test_models_downloaded_only_when_ai_tagging_is_enabled(
+        self, test_db, ai_tagging, expected_downloads
+    ):
+        db_insert_folders_batch(
+            [("folder-id-1", "/tmp/photos", None, 1693526400, ai_tagging, False)]
+        )
+
+        with patch.multiple(
+            "app.routes.folders",
+            image_util_process_untagged_images=MagicMock(),
+            cluster_util_face_clusters_sync=MagicMock(),
+            image_util_process_unembedded_images=MagicMock(),
+            semantic_util_score_images=MagicMock(),
+            _curate_memories=MagicMock(),
+            _export_metadata=MagicMock(),
+            video_util_process_untagged_videos=MagicMock(),
+            video_util_backfill_video_faces=MagicMock(),
+            cluster_util_attach_keyframe_faces=MagicMock(),
+            video_util_process_unembedded_frames=MagicMock(),
+            semantic_util_score_videos=MagicMock(),
+        ), patch("app.routes.folders.ensure_ai_tagging_models") as mock_ensure:
+            assert post_AI_tagging_enabled_sequence() is True
+
+        assert mock_ensure.call_count == expected_downloads

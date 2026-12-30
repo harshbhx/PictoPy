@@ -511,6 +511,17 @@ def db_get_direct_child_folders(parent_folder_id: str) -> List[Tuple[str, str]]:
         conn.close()
 
 
+def db_has_ai_tagging_folders() -> bool:
+    """Whether at least one folder has AI tagging enabled."""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT 1 FROM folders WHERE AI_Tagging = 1 LIMIT 1")
+        return cursor.fetchone() is not None
+    finally:
+        conn.close()
+
+
 def db_set_tagging_completed(completed: bool) -> int:
     """
     Mark every AI-tagged folder as finished tagging, or back to pending.
